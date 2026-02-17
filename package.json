@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "backend of the living sprite administration page",
   "main": "src/app.js",
+  "type": "module",
   "scripts": {
     "start": "node src/app.js",
     "dev": "nodemon src/app.js",
