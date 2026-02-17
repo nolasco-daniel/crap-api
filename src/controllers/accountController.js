@@ -1,6 +1,8 @@
 const { generateToken, verifyPassword, hashPassword } = require('../middleware/authentication');
-const { generateOTP, getOTPExpiryTime, hashOTP } = require('../utils/otp');
-const { sendOTPEmail } = require('../utils/emailService');
+
+import { generateOTP, getOTPExpiryTime, hashOTP  } from '../utils/otp';
+import { sendOTPEmail } from '../utils/emailService';
+
 const supabase = require('../services/supabase');
 
 

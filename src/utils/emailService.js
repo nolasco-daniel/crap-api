@@ -1,7 +1,7 @@
-const nodemailer = require('nodemailer');
+import nodemailer from "nodemailer"
 
 // Gmail SMTP configuration (no API key required)
-async function sendOTPEmail(email, otpCode) {
+export async function sendOTPEmail(email, otpCode) {
   const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
@@ -45,5 +45,3 @@ async function sendOTPEmail(email, otpCode) {
     return false;
   }
 }
-
-module.exports = { sendOTPEmail };
