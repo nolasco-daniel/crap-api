@@ -1,4 +1,18 @@
-// This file is deprecated. Use src/app.js instead.
-// Main application is now in src/ folder for better organization.
+import express from 'express';
+import cors from 'cors';
+import 'dotenv/config.js';
 
-const app = require('./src/app.js');
+
+import admin from './routes/index.js';
+import supabase from './services/supabase.js';
+
+const app = express();
+const port = process.env.PORT || 5000;
+
+app.use('/admin', cors(), admin);
+app.use(express.json());
+
+
+app.listen(port, () => {
+  console.log(`Hey Nigger Server running on port ${port} 🎉🫶`);
+});
