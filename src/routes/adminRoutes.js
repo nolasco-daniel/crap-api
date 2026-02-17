@@ -7,7 +7,7 @@ const {
   adminLogin,
   greetAdmin,
   getDashboardStats 
-} = require('../controllers/adminController');
+} = require('../controllers/accountController');
 
 const { authentication } = require('../middleware/authentication');
 const authorization = require('../middleware/authorization');

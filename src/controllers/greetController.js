@@ -5,7 +5,6 @@ class GreetController {
             message: "Hello from Living Sprite team! 🎉🫶✨✨"
         })
     }
-
 }
 
 export default GreetController
