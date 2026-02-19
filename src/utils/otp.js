@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs/dist/bcrypt';
+import bcrypt from 'bcryptjs';
 
 export function generateOTP() {
   return Math.floor(100000 + Math.random() * 900000).toString();

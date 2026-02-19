@@ -1,9 +1,7 @@
-const { generateToken, verifyPassword, hashPassword } = require('../middleware/authentication');
-
-import { generateOTP, getOTPExpiryTime, hashOTP  } from '../utils/otp';
-import { sendOTPEmail } from '../utils/emailService';
-
-const supabase = require('../services/supabase');
+import { generateToken, verifyPassword, hashPassword } from '../middleware/authentication.js';
+import bcrypt from 'bcrypt';
+import { sendOTPEmail } from '../utils/emailService.js';
+import { AccountModel } from '../models/account.js';
 
 
 // CREATE a new admin account with OTP verification
@@ -12,35 +10,15 @@ async function createAdmin(req, res) {
   console.log('Admin created. Sending OTP email...');
 
   try {
-    // Hash the password before storing
-    const hashedPassword = await hashPassword(password);
+    // Use model to create admin
+    const result = await AccountModel.createAdmin(email, password);
     
-    // Generate OTP and expiry time
-    const otpCode = generateOTP();
-    const otpExpiresAt = getOTPExpiryTime();
-    
-    // Hash the OTP
-    const hashedOTP = await hashOTP(otpCode);
-
-    console.log('Creating admin account...');
-
-    // Insert into Supabase with OTP verification fields
-    const { data, error } = await supabase
-      .from('accounts_table')
-      .insert([{ 
-        email, 
-        password: hashedPassword,
-        email_verified: true,
-        otp_code: hashedOTP,
-        otp_expires_at: otpExpiresAt
-      }])
-      .select();
-
-    if (error) {
-      console.error('Supabase error:', error);
-      return res.status(400).json({ error: error.message });
+    if (!result.success) {
+      console.error('Model error:', result.error);
+      return res.status(400).json({ error: result.error });
     }
 
+    const { user, otpCode } = result.data;
 
     // Send OTP email
     const emailSent = await sendOTPEmail(email, otpCode);
@@ -50,8 +28,8 @@ async function createAdmin(req, res) {
       return res.status(500).json({ 
         message: 'Admin created but email failed. OTP: ' + otpCode,
         admin: {
-          id: data[0].id,
-          email: data[0].email,
+          id: user.id,
+          email: user.email,
           otp: otpCode
         }
       });
@@ -62,9 +40,9 @@ async function createAdmin(req, res) {
     res.status(201).json({ 
       message: 'Admin account created successfully. Please check your email for verification code.',
       admin: {
-        id: data[0].id,
-        email: data[0].email,
-        email_verified: data[0].email_verified,
+        id: user.id,
+        email: user.email,
+        email_verified: user.email_verified,
         ...(process.env.NODE_ENV === 'development' && { otp: otpCode })
       }
     });
@@ -79,42 +57,30 @@ async function requestOTP(req, res) {
   const { email } = req.body;
 
   try {
-    // Find user by email in Supabase
-    const { data: user, error } = await supabase
-      .from('accounts_table')
-      .select('*')
-      .eq('email', email)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
+    // Use model to find user
+    const userResult = await AccountModel.findByEmail(email);
+    
+    if (!userResult.success) {
+      if (userResult.error === 'User not found') {
         return res.status(404).json({ error: 'User not found' });
       }
-      return res.status(500).json({ error: error.message });
+      return res.status(500).json({ error: userResult.error });
     }
 
     // Generate new OTP and expiry time
+    const { generateOTP, getOTPExpiryTime } = await import('../utils/otp.js');
     const otpCode = generateOTP();
     const otpExpiresAt = getOTPExpiryTime();
     
-    // Hash the OTP
-    const hashedOTP = await hashOTP(otpCode);
-
-    // Update user with new OTP
-    const { error: updateError } = await supabase
-      .from('accounts_table')
-      .update({ 
-        otp_code: hashedOTP, 
-        otp_expires_at: otpExpiresAt 
-      })
-      .eq('email', email);
-
-    if (updateError) {
-      console.error('Error updating OTP:', updateError);
+    // Use model to update OTP
+    const updateResult = await AccountModel.updateOTP(email, otpCode, otpExpiresAt);
+    
+    if (!updateResult.success) {
+      console.error('Error updating OTP:', updateResult.error);
       return res.status(500).json({ error: 'Failed to generate OTP' });
     }
 
-    // Send OTP via email (send plain OTP, not hashed)
+    // Send OTP via email
     const emailResult = await sendOTPEmail(email, otpCode);
     
     if (!emailResult) {
@@ -137,19 +103,17 @@ async function adminLogin(req, res) {
   const { email, password, otp } = req.body;
 
   try {
-    // Find user by email in Supabase
-    const { data: user, error } = await supabase
-      .from('accounts_table')
-      .select('*')
-      .eq('email', email)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
+    // Use model to find user
+    const userResult = await AccountModel.findByEmail(email);
+    
+    if (!userResult.success) {
+      if (userResult.error === 'User not found') {
         return res.status(401).json({ error: 'Invalid credentials' });
       }
-      return res.status(500).json({ error: error.message });
+      return res.status(500).json({ error: userResult.error });
     }
+
+    const user = userResult.data;
 
     // Verify password
     const isValidPassword = await verifyPassword(password, user.password);
@@ -166,9 +130,6 @@ async function adminLogin(req, res) {
     if (new Date() > new Date(user.otp_expires_at)) {
       return res.status(401).json({ error: 'OTP has expired. Please request a new OTP.' });
     }
-
-    // Import bcrypt for OTP verification
-    const bcrypt = require('bcrypt');
     
     // Verify OTP using bcrypt comparison
     const isValidOTP = await bcrypt.compare(otp, user.otp_code);
@@ -176,15 +137,11 @@ async function adminLogin(req, res) {
       return res.status(401).json({ error: 'Invalid or expired OTP' });
     }
 
-    // Clear OTP after successful verification
-    await supabase
-      .from('accounts_table')
-      .update({ 
-        otp_code: null, 
-        otp_expires_at: null,
-        email_verified: true 
-      })
-      .eq('email', email);
+    // Use model to clear OTP
+    const clearResult = await AccountModel.clearOTP(email);
+    if (!clearResult.success) {
+      console.error('Error clearing OTP:', clearResult.error);
+    }
 
     // Generate JWT token
     const token = generateToken({
@@ -206,20 +163,19 @@ async function adminLogin(req, res) {
 // Get dashboard statistics
 async function getDashboardStats(req, res) {
   try {
-    const stats = {
-      totalUsers: 150,
-      activeUsers: 120,
-      totalSessions: 23,
-      revenue: 5432.10,
-      growth: 12.5
-    };
-    res.json(stats);
+    const result = await AccountModel.getDashboardStats();
+    
+    if (!result.success) {
+      return res.status(500).json({ error: result.error });
+    }
+    
+    res.json(result.data);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch dashboard stats' });
   }
 }
 
-module.exports = {
+export {
   createAdmin,
   requestOTP,
   adminLogin,

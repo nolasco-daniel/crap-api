@@ -7,4 +7,5 @@ class GreetController {
     }
 }
 
-export default GreetController
+const greetController = new GreetController();
+export const greetAdmin = greetController.greet.bind(greetController);

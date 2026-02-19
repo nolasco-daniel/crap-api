@@ -1,10 +1,9 @@
 import { Router } from "express";
 
-import GreetController from "../controllers/greetController.js";
+import { greetAdmin } from "../controllers/greetController.js";
 
 const greetRouter = Router();
-const greet = new GreetController();
 
-greetRouter.get('/', greet.greet.bind(greet))
+greetRouter.get('/', greetAdmin)
 
 export default greetRouter

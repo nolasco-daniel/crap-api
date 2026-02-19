@@ -1,16 +1,16 @@
-const express = require('express');
+import express from 'express';
 const router = express.Router();
 
-const { 
+import { 
   createAdmin,
   requestOTP,
   adminLogin,
-  greetAdmin,
   getDashboardStats 
-} = require('../controllers/accountController');
+} from '../controllers/accountController.js';
+import { greetAdmin } from '../controllers/greetController.js';
 
-const { authentication } = require('../middleware/authentication');
-const authorization = require('../middleware/authorization');
+import { authentication } from '../middleware/authentication.js';
+import authorization from '../middleware/authorization.js';
 
 // Apply both authentication AND authorization to protected routes
 router.use(authentication);
@@ -24,4 +24,4 @@ router.post('/request-otp', requestOTP);
 
 router.get('/dashboard/stats', getDashboardStats);
 
-module.exports = router;
+export default router;
