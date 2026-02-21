@@ -41,13 +41,17 @@ export class AccountModel {
   // Find user by email
   static async findByEmail(email) {
     try {
+      console.log('Searching for email:', email);
       const { data: user, error } = await supabase
         .from('accounts_table')
         .select('*')
         .eq('email', email)
         .single();
 
+      console.log('Supabase query result:', { user, error });
+
       if (error) {
+        console.log('Supabase error:', error);
         if (error.code === 'PGRST116') {
           return { success: false, error: 'User not found' };
         }
@@ -56,6 +60,7 @@ export class AccountModel {
 
       return { success: true, data: user };
     } catch (error) {
+      console.log('Catch block error:', error);
       return { success: false, error: error.message };
     }
   }

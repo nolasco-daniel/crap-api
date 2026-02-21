@@ -8,8 +8,8 @@ import admin from './routes/index.js';
 const app = express();
 const port = process.env.PORT || 5000;
 
-app.use('/admin', cors(), admin);
 app.use(express.json());
+app.use('/admin', cors(), admin);
 
 
 app.listen(port, () => {

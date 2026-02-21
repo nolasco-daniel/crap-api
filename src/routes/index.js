@@ -6,6 +6,7 @@ import progressRouter from "./progressRoutes.js";
 
 const admin = Router()
 
+// Only account routes need authentication
 admin.use("/greet",greetRouter)
 admin.use("/account", accountRouter)
 admin.use("/progress", progressRouter)

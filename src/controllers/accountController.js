@@ -1,5 +1,5 @@
 import { generateToken, verifyPassword, hashPassword } from '../middleware/authentication.js';
-import bcrypt from 'bcrypt';
+import bcryptjs from 'bcryptjs';
 import { sendOTPEmail } from '../utils/emailService.js';
 import { AccountModel } from '../models/account.js';
 
@@ -8,10 +8,14 @@ import { AccountModel } from '../models/account.js';
 async function createAdmin(req, res) {
   const { email, password } = req.body;
   console.log('Admin created. Sending OTP email...');
+  console.log('Request body:', { email, password });
+  console.log('Request headers:', req.headers);
 
   try {
     // Use model to create admin
     const result = await AccountModel.createAdmin(email, password);
+    
+    console.log('AccountModel result:', result);
     
     if (!result.success) {
       console.error('Model error:', result.error);
@@ -101,10 +105,12 @@ async function requestOTP(req, res) {
 // Admin login with OTP
 async function adminLogin(req, res) {
   const { email, password, otp } = req.body;
+  console.log('Login attempt:', { email, password: '***', otp });
 
   try {
     // Use model to find user
     const userResult = await AccountModel.findByEmail(email);
+    console.log('User found:', userResult.success);
     
     if (!userResult.success) {
       if (userResult.error === 'User not found') {
@@ -114,9 +120,11 @@ async function adminLogin(req, res) {
     }
 
     const user = userResult.data;
+    console.log('User data:', { id: user.id, email: user.email, hasPassword: !!user.password, hasOTP: !!user.otp_code });
 
     // Verify password
     const isValidPassword = await verifyPassword(password, user.password);
+    console.log('Password valid:', isValidPassword);
     if (!isValidPassword) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
@@ -127,12 +135,16 @@ async function adminLogin(req, res) {
     }
 
     // Check if OTP is expired
-    if (new Date() > new Date(user.otp_expires_at)) {
+    const now = new Date();
+    const expiresAt = new Date(user.otp_expires_at);
+    console.log('OTP expiry check:', { now, expiresAt, isExpired: now > expiresAt });
+    if (now > expiresAt) {
       return res.status(401).json({ error: 'OTP has expired. Please request a new OTP.' });
     }
     
-    // Verify OTP using bcrypt comparison
-    const isValidOTP = await bcrypt.compare(otp, user.otp_code);
+    // Verify OTP using bcryptjs comparison
+    const isValidOTP = await bcryptjs.compare(otp, user.otp_code);
+    console.log('OTP valid:', isValidOTP);
     if (!isValidOTP) {
       return res.status(401).json({ error: 'Invalid or expired OTP' });
     }

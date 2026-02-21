@@ -19,7 +19,7 @@ export const authentication = (req, res, next) => {
 };
 
 export const generateToken = (payload) => {
-  return jwt.sign(payload, process.env.JWT_SECRET || 'fallback-secret', { expiresIn: '24h' });
+  return jwt.sign(payload, process.env.JWT_SECRET || 'fallback-secret', { expiresIn: '1h' });
 };
 
 export const hashPassword = async (password) => {

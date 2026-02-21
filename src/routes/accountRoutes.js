@@ -12,16 +12,18 @@ import { greetAdmin } from '../controllers/greetController.js';
 import { authentication } from '../middleware/authentication.js';
 import authorization from '../middleware/authorization.js';
 
-// Apply both authentication AND authorization to protected routes
-router.use(authentication);
-router.use(authorization);
+// Add JSON body parser for this route
+router.use(express.json());
 
-router.get('/greet', greetAdmin)
-router.post('/login', adminLogin);
+// Admin creation - NO authentication required
 router.post('/admin', createAdmin);
+
+// Apply authentication only to specific routes that need protection
+router.get('/dashboard/stats', authentication, getDashboardStats);
+
+// Public routes - no authentication needed
+router.post('/login', adminLogin);
 router.post('/request-otp', requestOTP);
-
-
-router.get('/dashboard/stats', getDashboardStats);
+router.get('/greet', greetAdmin);
 
 export default router;
