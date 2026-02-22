@@ -356,9 +356,10 @@ export class ProgressModel {
     }
   }
 
-  // Calculate level analytics
+  // Calculate level analytics with enhanced metrics
   static async calculateLevelAnalytics(level) {
     try {
+      // Get all learners progress to analyze
       const { data: allProgress, error } = await supabase
         .from('learners_progress_table')
         .select('db_file_snapshots');
@@ -367,39 +368,58 @@ export class ProgressModel {
         return { success: false, error: error.message };
       }
 
-      const levelStats = {
-        total_learners: 0,
-        average_progress: 0,
-        completed_topics: 0,
-        total_time_spent: 0
-      };
+      let maxLevelAttempts = 0;
+      let maxScore = 0;
+      let maxLevelTimeSpent = 0;
+      let maxRoundTimeSpent = 0;
+      let maxIncorrectAnswers = 0;
+      let maxCorrectAnswers = 0;
 
-      // Process each learner's progress
+      // Process each learner's data
       for (const learner of allProgress) {
-        if (!learner.db_file_snapshots || !learner.db_file_snapshots.database_data) {
+        if (!learner.db_file_snapshots) {
           continue;
         }
 
-        const dbData = learner.db_file_snapshots.database_data;
-        const topicsTable = dbData.topics_table || [];
-        const learnerTable = dbData.learner_table || [{}];
+        const dbData = learner.db_file_snapshots;
+        const historyAnalyticsTable = dbData.history_analytics_table || [];
         
-        // Check if learner is at specified level
-        if (learnerTable[0] && learnerTable[0].level === level) {
-          levelStats.total_learners++;
-          
-          // Calculate average progress
-          const completedTopics = topicsTable.filter(t => t.progress === 1);
-          levelStats.completed_topics += completedTopics.length;
-          levelStats.average_progress += topicsTable.reduce((sum, t) => sum + (t.progress || 0), 0) / topicsTable.length;
+        // Find analytics for the specified level
+        const levelAnalytics = historyAnalyticsTable.filter(ha => ha.level === level);
+        
+        for (const analytics of levelAnalytics) {
+          // Update max values
+          maxLevelAttempts = Math.max(maxLevelAttempts, analytics.attempts || 0);
+          maxScore = Math.max(maxScore, analytics.highest_score || 0);
+          maxLevelTimeSpent = Math.max(maxLevelTimeSpent, analytics.total_time_spent || 0);
+          maxRoundTimeSpent = Math.max(maxRoundTimeSpent, analytics.highest_round_time_spent || 0);
+          maxIncorrectAnswers = Math.max(maxIncorrectAnswers, analytics.mistake_attempts || 0);
+          maxCorrectAnswers = Math.max(maxCorrectAnswers, analytics.correct_attempts || 0);
         }
       }
 
-      if (levelStats.total_learners > 0) {
-        levelStats.average_progress = levelStats.average_progress / levelStats.total_learners;
-      }
+      // Convert time to human-readable format
+      const formatTime = (seconds) => {
+        if (seconds >= 3600) {
+          return `${Math.floor(seconds / 3600)} Hour${Math.floor(seconds / 3600) > 1 ? 's' : ''}`;
+        } else if (seconds >= 60) {
+          return `${Math.floor(seconds / 60)} Min${Math.floor(seconds / 60) > 1 ? 's' : ''}`;
+        } else {
+          return `${seconds} Sec${seconds > 1 ? 's' : ''}`;
+        }
+      };
 
-      return levelStats;
+      return {
+        success: true,
+        data: {
+          level_attempts: maxLevelAttempts,
+          highest_score: maxScore,
+          level_time_spent: formatTime(maxLevelTimeSpent),
+          round_time_spent: formatTime(maxRoundTimeSpent),
+          mistake_attempts: maxIncorrectAnswers,
+          correct_attempts: maxCorrectAnswers,
+        }
+      };
     } catch (error) {
       return { success: false, error: error.message };
     }

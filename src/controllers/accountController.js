@@ -161,6 +161,9 @@ async function adminLogin(req, res) {
       email: user.email
     });
     
+    console.log('Generated token:', token);
+    console.log('Token payload:', { id: user.id, email: user.email });
+    
     res.json({ 
       message: 'Login successful',
       user: { id: user.id, email: user.email, email_verified: true },
